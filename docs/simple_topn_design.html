@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simple Top-N Filter</title>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Google+Sans+Mono&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
+<style>
+:root {
+  --google-blue: #1a73e8;
+  --google-blue-light: #e8f0fe;
+  --google-blue-dark: #174ea6;
+  --google-red: #ea4335;
+  --google-yellow: #fbbc04;
+  --google-green: #34a853;
+  --google-grey-50: #f8f9fa;
+  --google-grey-100: #f1f3f4;
+  --google-grey-200: #e8eaed;
+  --google-grey-300: #dadce0;
+  --google-grey-500: #9aa0a6;
+  --google-grey-700: #5f6368;
+  --google-grey-900: #202124;
+  --surface: #ffffff;
+  --on-surface: #202124;
+  --shadow-1: 0 1px 2px 0 rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15);
+  --shadow-2: 0 1px 3px 0 rgba(60,64,67,.3), 0 4px 8px 3px rgba(60,64,67,.15);
+  --radius: 8px;
+  --radius-lg: 16px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Roboto', sans-serif;
+  color: var(--on-surface);
+  background: var(--google-grey-50);
+  line-height: 1.7;
+  font-size: 16px;
+}
+/* Top Bar */
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  height: 64px;
+  display: flex; align-items: center; padding: 0 24px;
+}
+.topbar-logo {
+  display: flex; align-items: center; gap: 12px;
+  font-family: 'Google Sans', sans-serif;
+  font-size: 22px; font-weight: 500; color: var(--google-grey-900);
+  text-decoration: none;
+}
+.topbar-logo .dots { display: flex; gap: 3px; }
+.topbar-logo .dot { width: 8px; height: 8px; border-radius: 50%; }
+.topbar-logo .dot.b { background: var(--google-blue); }
+.topbar-logo .dot.r { background: var(--google-red); }
+.topbar-logo .dot.y { background: var(--google-yellow); }
+.topbar-logo .dot.g { background: var(--google-green); }
+/* Side Nav */
+.sidenav {
+  position: fixed; top: 64px; left: 0; bottom: 0; width: 280px;
+  background: var(--surface);
+  border-right: 1px solid var(--google-grey-200);
+  overflow-y: auto; padding: 16px 0;
+  scrollbar-width: thin;
+}
+.sidenav a {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 24px;
+  color: var(--google-grey-700);
+  text-decoration: none;
+  font-size: 14px; font-weight: 500;
+  border-radius: 0 24px 24px 0;
+  margin-right: 12px;
+  transition: background .15s, color .15s;
+}
+.sidenav a:hover { background: var(--google-grey-100); color: var(--google-grey-900); }
+.sidenav a.active { background: var(--google-blue-light); color: var(--google-blue); }
+.sidenav .section-label {
+  padding: 20px 24px 8px;
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--google-grey-500);
+}
+/* Main */
+.main {
+  margin-left: 280px; margin-top: 64px;
+  padding: 40px 48px 80px;
+  max-width: 1000px;
+}
+h1 { font-family: 'Google Sans', sans-serif; font-size: 36px; font-weight: 400; color: var(--google-grey-900); margin-bottom: 8px; }
+h2 { font-family: 'Google Sans', sans-serif; font-size: 28px; font-weight: 400; color: var(--google-grey-900); margin: 48px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--google-grey-200); }
+h3 { font-family: 'Google Sans', sans-serif; font-size: 22px; font-weight: 500; color: var(--google-grey-900); margin: 32px 0 12px; }
+h4 { font-family: 'Google Sans', sans-serif; font-size: 18px; font-weight: 500; color: var(--google-grey-700); margin: 24px 0 8px; }
+p { margin-bottom: 16px; color: var(--google-grey-700); }
+strong { color: var(--google-grey-900); font-weight: 500; }
+a { color: var(--google-blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+/* Cards */
+.card { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 24px 28px; margin: 24px 0; }
+.card-blue { border-left: 4px solid var(--google-blue); }
+.card-green { border-left: 4px solid var(--google-green); }
+.card-yellow { border-left: 4px solid var(--google-yellow); }
+.card-red { border-left: 4px solid var(--google-red); }
+.card-grey { border-left: 4px solid var(--google-grey-500); }
+/* Chips */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 16px; border-radius: 100px;
+  font-size: 13px; font-weight: 500;
+  background: var(--google-grey-100); color: var(--google-grey-700);
+}
+.chip.blue { background: var(--google-blue-light); color: var(--google-blue); }
+.chip.green { background: #e6f4ea; color: #137333; }
+.chip.yellow { background: #fef7e0; color: #b06000; }
+.chip.red { background: #fce8e6; color: #c5221f; }
+/* Badges */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 100px; font-size: 12px; font-weight: 500; }
+.badge-green { background: #e6f4ea; color: #137333; }
+.badge-yellow { background: #fef7e0; color: #b06000; }
+.badge-red { background: #fce8e6; color: #c5221f; }
+.badge-blue { background: #e8f0fe; color: #1a73e8; }
+.badge-grey { background: #f1f3f4; color: #5f6368; }
+/* Code */
+pre {
+  background: var(--google-grey-900); color: #e8eaed;
+  border-radius: var(--radius); padding: 20px 24px;
+  overflow-x: auto;
+  font-family: 'Google Sans Mono', 'Roboto Mono', monospace;
+  font-size: 14px; line-height: 1.6; margin: 16px 0;
+}
+code {
+  font-family: 'Google Sans Mono', 'Roboto Mono', monospace;
+  font-size: 14px; background: var(--google-grey-100);
+  padding: 2px 6px; border-radius: 4px; color: var(--google-blue-dark);
+}
+pre code { background: none; padding: 0; color: inherit; }
+/* Tables */
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+th { text-align: left; padding: 12px 16px; background: var(--google-grey-100); font-weight: 500; color: var(--google-grey-900); border-bottom: 2px solid var(--google-grey-300); }
+td { padding: 12px 16px; border-bottom: 1px solid var(--google-grey-200); color: var(--google-grey-700); }
+tr:hover td { background: var(--google-grey-50); }
+/* Diagrams */
+.diagram { background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 24px; margin: 24px 0; text-align: center; overflow-x: auto; }
+.diagram svg { max-width: 100%; height: auto; }
+.diagram-caption { font-size: 13px; color: var(--google-grey-500); margin-top: 12px; font-style: italic; }
+/* Lists */
+ul, ol { margin: 8px 0 16px 24px; color: var(--google-grey-700); }
+li { margin: 6px 0; }
+/* Hero */
+.hero {
+  background: linear-gradient(135deg, var(--google-blue) 0%, #4285f4 50%, #5e97f6 100%);
+  color: white; border-radius: var(--radius-lg);
+  padding: 48px 40px; margin-bottom: 40px;
+}
+.hero.green { background: linear-gradient(135deg, #34a853 0%, #0d652d 100%); }
+.hero.red { background: linear-gradient(135deg, #ea4335 0%, #b31412 100%); }
+.hero.yellow { background: linear-gradient(135deg, #fbbc04 0%, #f29900 100%); }
+.hero h1 { color: white; font-size: 42px; margin-bottom: 12px; }
+.hero p { color: rgba(255,255,255,0.9); font-size: 18px; }
+.hero .chip { background: rgba(255,255,255,0.2); color: white; }
+/* Accordion */
+details { margin: 16px 0; }
+details summary {
+  cursor: pointer; padding: 12px 16px;
+  background: var(--google-grey-100); border-radius: var(--radius);
+  font-weight: 500; color: var(--google-grey-900);
+  list-style: none;
+}
+details summary::-webkit-details-marker { display: none; }
+details summary::before { content: "\25B6 "; font-size: 12px; margin-right: 8px; }
+details[open] summary::before { content: "\25BC "; }
+details[open] summary { border-radius: var(--radius) var(--radius) 0 0; }
+details .details-body { padding: 16px; background: white; border: 1px solid var(--google-grey-200); border-top: none; border-radius: 0 0 var(--radius) var(--radius); }
+/* Divider */
+hr { border: none; border-top: 1px solid var(--google-grey-200); margin: 32px 0; }
+/* Responsive */
+@media (max-width: 960px) {
+  .sidenav { display: none; }
+  .main { margin-left: 0; padding: 24px 20px 60px; }
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a class="topbar-logo" href="#">
+    <span class="dots">
+      <span class="dot b"></span><span class="dot r"></span>
+      <span class="dot y"></span><span class="dot g"></span>
+    </span>
+    Simple Top-N Filter
+  </a>
+</div>
+<nav class="sidenav">
+  <div class="section-label">Overview</div>
+  <a href="#intro" class="active"><span class="material-icons-outlined">auto_awesome</span>Introduction</a>
+  <a href="#problem"><span class="material-icons-outlined">help_outline</span>Problem Space</a>
+  <a href="#architecture"><span class="material-icons-outlined">account_tree</span>Architecture</a>
+  <div class="section-label">Core Design</div>
+  <a href="#tracker"><span class="material-icons-outlined">hub</span>SimpleTopNTracker</a>
+  <a href="#snapshot"><span class="material-icons-outlined">filter_list</span>N+X Snapshot</a>
+  <a href="#lockfree"><span class="material-icons-outlined">bolt</span>Lock-Free Reads</a>
+  <a href="#flush"><span class="material-icons-outlined">compress</span>Coalesced Flush</a>
+  <div class="section-label">Selection</div>
+  <a href="#ranking"><span class="material-icons-outlined">leaderboard</span>SimpleTopNRanking</a>
+  <a href="#self-exclusion"><span class="material-icons-outlined">person_off</span>Self-Exclusion</a>
+  <a href="#delta"><span class="material-icons-outlined">swap_horiz</span>Delta Updates</a>
+  <div class="section-label">Integration</div>
+  <a href="#ingest"><span class="material-icons-outlined">input</span>Ingest Path</a>
+  <a href="#egress"><span class="material-icons-outlined">output</span>Egress Path</a>
+  <a href="#wiring"><span class="material-icons-outlined">cable</span>Relay Wiring</a>
+  <div class="section-label">Reference</div>
+  <a href="#data-structures"><span class="material-icons-outlined">data_object</span>Data Structures</a>
+  <a href="#performance"><span class="material-icons-outlined">speed</span>Performance</a>
+  <a href="#tests"><span class="material-icons-outlined">science</span>Test Coverage</a>
+  <div class="section-label">Comparison</div>
+  <a href="#comparison"><span class="material-icons-outlined">compare_arrows</span>Simple vs Complex</a>
+</nav>
+<div class="main">
+<div class="hero">
+  <h1>Simple Top-N Filter Design</h1>
+  <p>Lock-free, snapshot-based track selection for large-scale MoQ conferencing relays.</p>
+  <div class="chip-row" style="margin-top:24px">
+    <span class="chip">MoQ Transport</span>
+    <span class="chip">C++20</span>
+    <span class="chip">Lock-Free</span>
+    <span class="chip">N+X Algorithm</span>
+  </div>
+</div>
+<h2 id="intro">Introduction</h2>
+<p>The <strong>Simple Top-N Filter</strong> is a relay-level track selection system in moqx that delivers only the top-N ranked tracks to each subscriber based on a numeric property value, such as audio level. It is designed for large-scale conferencing where thousands of subscribers each want only the loudest N speakers at any moment.</p>
+<p>This document covers the <code>track_filter_v2</code> branch implementation: the <strong>Simple (N+X)</strong> ranking mode, which trades some features of the original <code>PropertyRanking</code> for dramatically better throughput and simpler reasoning.</p>
+<div class="card card-blue">
+  <h4>Design Goal</h4>
+  <p style="margin-bottom:0">A single global snapshot per namespace, lock-free reads on the egress hot path, and O(1) amortized selection updates -- enabling 10,000+ concurrent subscribers with sub-millisecond filter evaluation.</p>
+</div>
+<h2 id="problem">Problem Space</h2>
+<p>In a MoQ conferencing relay, many publishers continuously send tracks (e.g., audio streams) with varying property values (e.g., audio level). Subscribers request the top-N loudest tracks. The relay must:</p>
+<ol>
+  <li><strong>Rank</strong> all published tracks by a property value (descending).</li>
+  <li><strong>Select</strong> the top-N for each subscriber, possibly excluding the subscriber's own tracks.</li>
+  <li><strong>React</strong> to rank changes in real time, promoting and evicting tracks.</li>
+  <li><strong>Scale</strong> to thousands of subscribers without per-subscriber lock contention.</li>
+</ol>
+<div class="diagram">
+<svg viewBox="0 0 840 300" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Conferencing Scenario: Publishers, Relay, Subscribers</text>
+  <rect x="30" y="50" width="160" height="50" rx="10" fill="#1a73e8"/>
+  <text x="110" y="80" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Publisher A</text>
+  <rect x="30" y="115" width="160" height="50" rx="10" fill="#1a73e8"/>
+  <text x="110" y="145" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Publisher B</text>
+  <rect x="30" y="180" width="160" height="50" rx="10" fill="#1a73e8"/>
+  <text x="110" y="210" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Publisher C</text>
+  <text x="110" y="262" text-anchor="middle" font-size="11" fill="#9aa0a6">audio_level = 90</text>
+  <text x="110" y="278" text-anchor="middle" font-size="11" fill="#9aa0a6">audio_level = 30</text>
+  <rect x="290" y="80" width="230" height="150" rx="14" fill="#e8f0fe" stroke="#1a73e8" stroke-width="1.5"/>
+  <text x="405" y="115" text-anchor="middle" font-size="16" font-family="Google Sans" font-weight="500" fill="#1a73e8">moqx Relay</text>
+  <rect x="310" y="130" width="190" height="35" rx="6" fill="#ffffff" stroke="#1a73e8" stroke-width="1"/>
+  <text x="405" y="153" text-anchor="middle" font-size="12" font-family="Google Sans" font-weight="500" fill="#1a73e8">Top-N Filter (N=2)</text>
+  <rect x="310" y="175" width="190" height="35" rx="6" fill="#ffffff" stroke="#1a73e8" stroke-width="1"/>
+  <text x="405" y="198" text-anchor="middle" font-size="12" font-family="Google Sans" font-weight="500" fill="#1a73e8">Snapshot Engine</text>
+  <rect x="620" y="50" width="180" height="40" rx="10" fill="#34a853"/>
+  <text x="710" y="76" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Subscriber 1</text>
+  <rect x="620" y="105" width="180" height="40" rx="10" fill="#34a853"/>
+  <text x="710" y="131" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Subscriber 2</text>
+  <rect x="620" y="160" width="180" height="40" rx="10" fill="#34a853"/>
+  <text x="710" y="186" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">... (10,000+)</text>
+  <rect x="620" y="215" width="180" height="40" rx="10" fill="#34a853" opacity="0.6"/>
+  <text x="710" y="241" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Pub-Subscriber</text>
+  <defs><marker id="arr_4340928192_23" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a73e8"/></marker></defs>
+  <line x1="190" y1="80" x2="285" y2="120" stroke="#1a73e8" stroke-width="1.5" marker-end="url(#arr_4340928192_23)"/>
+  <defs><marker id="arr_4340928192_25" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a73e8"/></marker></defs>
+  <line x1="190" y1="140" x2="285" y2="150" stroke="#1a73e8" stroke-width="1.5" marker-end="url(#arr_4340928192_25)"/>
+  <defs><marker id="arr_4340928192_27" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a73e8"/></marker></defs>
+  <line x1="190" y1="205" x2="285" y2="190" stroke="#1a73e8" stroke-width="1.5" marker-end="url(#arr_4340928192_27)"/>
+  <defs><marker id="arr_4340928192_29" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34a853"/></marker></defs>
+  <line x1="520" y1="130" x2="615" y2="70" stroke="#34a853" stroke-width="1.5" marker-end="url(#arr_4340928192_29)"/>
+  <defs><marker id="arr_4340928192_31" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34a853"/></marker></defs>
+  <line x1="520" y1="150" x2="615" y2="125" stroke="#34a853" stroke-width="1.5" marker-end="url(#arr_4340928192_31)"/>
+  <defs><marker id="arr_4340928192_33" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34a853"/></marker></defs>
+  <line x1="520" y1="165" x2="615" y2="180" stroke="#34a853" stroke-width="1.5" marker-end="url(#arr_4340928192_33)"/>
+  <defs><marker id="arr_4340928192_35" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34a853"/></marker></defs>
+  <line x1="520" y1="185" x2="615" y2="235" stroke="#34a853" stroke-width="1.5" marker-end="url(#arr_4340928192_35)"/>
+  <text x="240" y="98" text-anchor="middle" font-size="10" fill="#9aa0a6">ingest</text>
+  <text x="570" y="98" text-anchor="middle" font-size="10" fill="#9aa0a6">egress</text>
+</svg>
+<div class="diagram-caption">Figure 1: Publishers send tracks to the relay; the Top-N filter selects the best N tracks per subscriber on the egress path.</div>
+</div>
+<h2 id="architecture">Architecture</h2>
+<p>The system is organized into three layers:</p>
+<table>
+<tr><th>Layer</th><th>Component</th><th>Responsibility</th></tr>
+<tr><td>Ingest</td><td>TopNFilter</td><td>Extract property values from object extensions</td></tr>
+<tr><td>Ranking</td><td>SimpleTopNTracker</td><td>Maintain global sorted snapshot of all tracks</td></tr>
+<tr><td>Selection</td><td>SimpleTopNRanking</td><td>Per-session selection with self-exclusion and deltas</td></tr>
+</table>
+<div class="diagram">
+<svg viewBox="0 0 840 420" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Three-Layer Architecture</text>
+  <rect x="40" y="50" width="760" height="80" rx="12" fill="#e8f0fe" stroke="#1a73e8" stroke-width="1.5" stroke-dasharray="6 3"/>
+  <text x="80" y="72" text-anchor="middle" font-size="11" font-family="Google Sans" font-weight="500" fill="#1a73e8">INGEST LAYER</text>
+  <rect x="60" y="80" width="180" height="40" rx="8" fill="#1a73e8"/>
+  <text x="150" y="105" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">TopNFilter</text>
+  <rect x="280" y="80" width="220" height="40" rx="8" fill="#1a73e8"/>
+  <text x="390" y="105" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">TopNSubgroupConsumer</text>
+  <rect x="540" y="80" width="240" height="40" rx="8" fill="#4285f4"/>
+  <text x="660" y="105" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">checkProperties(exts)</text>
+  <defs><marker id="arr_4340788880_9" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a73e8"/></marker></defs>
+  <line x1="240" y1="100" x2="275" y2="100" stroke="#1a73e8" stroke-width="1.5" marker-end="url(#arr_4340788880_9)"/>
+  <defs><marker id="arr_4340788880_11" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a73e8"/></marker></defs>
+  <line x1="500" y1="100" x2="535" y2="100" stroke="#1a73e8" stroke-width="1.5" marker-end="url(#arr_4340788880_11)"/>
+  <rect x="40" y="155" width="760" height="100" rx="12" fill="#e6f4ea" stroke="#34a853" stroke-width="1.5" stroke-dasharray="6 3"/>
+  <text x="80" y="177" text-anchor="middle" font-size="11" font-family="Google Sans" font-weight="500" fill="#137333">RANKING LAYER</text>
+  <rect x="60" y="190" width="200" height="50" rx="8" fill="#34a853"/>
+  <text x="160" y="210" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">SimpleTopNTracker</text>
+  <text x="160" y="228" text-anchor="middle" font-size="10" fill="#ffffff">(global per namespace)</text>
+  <rect x="300" y="190" width="170" height="50" rx="8" fill="#34a853"/>
+  <text x="385" y="210" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">TrackIndex</text>
+  <text x="385" y="228" text-anchor="middle" font-size="10" fill="#ffffff">F14FastMap</text>
+  <rect x="510" y="190" width="140" height="50" rx="8" fill="#34a853"/>
+  <text x="580" y="210" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">Snapshot</text>
+  <text x="580" y="228" text-anchor="middle" font-size="10" fill="#ffffff">sorted vector</text>
+  <rect x="690" y="190" width="90" height="50" rx="8" fill="#34a853" opacity="0.7"/>
+  <text x="735" y="210" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">atomic</text>
+  <text x="735" y="228" text-anchor="middle" font-size="10" fill="#ffffff">ptr</text>
+  <defs><marker id="arr_4340788880_27" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34a853"/></marker></defs>
+  <line x1="260" y1="215" x2="295" y2="215" stroke="#34a853" stroke-width="1.5" marker-end="url(#arr_4340788880_27)"/>
+  <defs><marker id="arr_4340788880_29" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34a853"/></marker></defs>
+  <line x1="470" y1="215" x2="505" y2="215" stroke="#34a853" stroke-width="1.5" marker-end="url(#arr_4340788880_29)"/>
+  <defs><marker id="arr_4340788880_31" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34a853"/></marker></defs>
+  <line x1="650" y1="215" x2="685" y2="215" stroke="#34a853" stroke-width="1.5" marker-end="url(#arr_4340788880_31)"/>
+  <rect x="40" y="280" width="760" height="110" rx="12" fill="#fef7e0" stroke="#fbbc04" stroke-width="1.5" stroke-dasharray="6 3"/>
+  <text x="80" y="302" text-anchor="middle" font-size="11" font-family="Google Sans" font-weight="500" fill="#b06000">SELECTION LAYER</text>
+  <rect x="60" y="310" width="200" height="50" rx="8" fill="#f29900"/>
+  <text x="160" y="330" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">SimpleTopNRanking</text>
+  <text x="160" y="348" text-anchor="middle" font-size="10" fill="#ffffff">(per-session adapter)</text>
+  <rect x="300" y="310" width="160" height="50" rx="8" fill="#f29900"/>
+  <text x="380" y="330" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Pure Subscriber</text>
+  <text x="380" y="348" text-anchor="middle" font-size="10" fill="#ffffff">Groups (by N)</text>
+  <rect x="500" y="310" width="160" height="50" rx="8" fill="#f29900"/>
+  <text x="580" y="330" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Pub-Subscriber</text>
+  <text x="580" y="348" text-anchor="middle" font-size="10" fill="#ffffff">Self-Exclusion</text>
+  <rect x="700" y="310" width="80" height="50" rx="8" fill="#f29900" opacity="0.7"/>
+  <text x="740" y="330" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Delta</text>
+  <text x="740" y="348" text-anchor="middle" font-size="10" fill="#ffffff">Updates</text>
+  <defs><marker id="arr_4340788880_47" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b06000"/></marker></defs>
+  <line x1="260" y1="335" x2="295" y2="335" stroke="#b06000" stroke-width="1.5" marker-end="url(#arr_4340788880_47)"/>
+  <defs><marker id="arr_4340788880_49" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b06000"/></marker></defs>
+  <line x1="460" y1="335" x2="495" y2="335" stroke="#b06000" stroke-width="1.5" marker-end="url(#arr_4340788880_49)"/>
+  <defs><marker id="arr_4340788880_51" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b06000"/></marker></defs>
+  <line x1="660" y1="335" x2="695" y2="335" stroke="#b06000" stroke-width="1.5" marker-end="url(#arr_4340788880_51)"/>
+  <defs><marker id="arr_4340788880_53" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5f6368"/></marker></defs>
+  <line x1="150" y1="120" x2="150" y2="185" stroke="#5f6368" stroke-width="1.5" marker-end="url(#arr_4340788880_53)"/>
+  <text x="175" y="155" text-anchor="middle" font-size="10" fill="#9aa0a6">onValueChanged</text>
+  <defs><marker id="arr_4340788880_56" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5f6368"/></marker></defs>
+  <line x1="580" y1="240" x2="580" y2="305" stroke="#5f6368" stroke-width="1.5" marker-end="url(#arr_4340788880_56)"/>
+  <text x="620" y="275" text-anchor="middle" font-size="10" fill="#9aa0a6">onSnapshotChanged</text>
+</svg>
+<div class="diagram-caption">Figure 2: Ingest extracts property values; Ranking maintains a global sorted snapshot; Selection adapts per-session with self-exclusion.</div>
+</div>
+<h2 id="tracker">SimpleTopNTracker</h2>
+<p>The <code>SimpleTopNTracker</code> is the core ranking engine. It maintains a <strong>single global data structure per namespace</strong> that tracks all published tracks, sorted by property value descending. It is designed for two distinct access patterns:</p>
+<ul>
+  <li><strong>Write path (cold)</strong>: Mutex-protected updates when tracks register, change value, or are removed.</li>
+  <li><strong>Read path (hot)</strong>: Lock-free snapshot access via <code>std::atomic<shared_ptr<Snapshot>></code>.</li>
+</ul>
+<div class="card card-green">
+  <h4>Key Insight</h4>
+  <p style="margin-bottom:0">Writes are infrequent (one per property update from each publisher), but reads happen on every egress evaluation for every subscriber. By separating the paths, the hot read path never blocks.</p>
+</div>
+<h3>Core State</h3>
+<pre><code>// Global track index (write-path, mutex-protected)
+F14FastMap&lt;FullTrackName, TrackInfo&gt;  trackIndex_;
+
+// Immutable sorted snapshot (read-path, lock-free)
+std::atomic&lt;std::shared_ptr&lt;Snapshot&gt;&gt;  snapshot_;
+
+// Session bookkeeping
+F14FastMap&lt;MoQSession*, size_t&gt;  publisherTrackCount_;
+std::atomic&lt;uint8_t&gt;  maxN_;
+std::atomic&lt;uint8_t&gt;  maxTracksPerPublisher_;
+std::atomic&lt;uint64_t&gt; snapshotVersion_;
+std::atomic&lt;bool&gt;     dirty_;</code></pre>
+<h3>Lifecycle Methods</h3>
+<table>
+<tr><th>Method</th><th>Path</th><th>Description</th></tr>
+<tr><td>`registerTrack(ftn, value, publisher)`</td><td>Write</td><td>Add track to index, rebuild snapshot, fire callback</td></tr>
+<tr><td>`updateSortValue(ftn, value)`</td><td>Write</td><td>Update value, set dirty flag (deferred rebuild)</td></tr>
+<tr><td>`removeTrack(ftn)`</td><td>Write</td><td>Remove track, rebuild, fire callback with removed track</td></tr>
+<tr><td>`flush()`</td><td>Write</td><td>If dirty, rebuild snapshot (respects flushInterval)</td></tr>
+<tr><td>`loadSnapshot()`</td><td>Read</td><td>Atomic load of current snapshot (lock-free)</td></tr>
+<tr><td>`shouldForward(ftn, N, snapshot)`</td><td>Read</td><td>Check if track is in top-N (no self-exclusion)</td></tr>
+<tr><td>`sweepIdle()`</td><td>Write</td><td>Remove tracks idle beyond timeout from top-N window</td></tr>
+</table>
+<h2 id="snapshot">The N+X Snapshot Algorithm</h2>
+<p>The snapshot is a sorted <code>std::vector<TrackRank></code> containing the top tracks. Its size is carefully computed to handle self-exclusion:</p>
+<pre><code>snapshot_size = min(total_tracks, max_N + max_X)
+
+where:
+  N = maximum subscriber top-N request across all sessions
+  X = maximum tracks published by any single publisher</code></pre>
+<p><strong>Why N+X?</strong> A publisher-subscriber who publishes X tracks and wants top-N non-self tracks needs to scan past their own tracks. In the worst case, all X of their tracks are in the top positions. The snapshot must be large enough so they can still find N non-self entries.</p>
+<div class="diagram">
+<svg viewBox="0 0 840 300" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">N+X Snapshot Sizing (N=3, X=2)</text>
+  <rect x="65" y="70" width="120" height="38" rx="6" fill="#34a853"/>
+  <text x="125" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Track D</text>
+  <text x="125" y="102" text-anchor="middle" font-size="10" fill="#ffffff">val=95</text>
+  <text x="125" y="124" text-anchor="middle" font-size="10" fill="#9aa0a6">rank 0</text>
+  <rect x="191" y="70" width="120" height="38" rx="6" fill="#ea4335"/>
+  <text x="251" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Track A*</text>
+  <text x="251" y="102" text-anchor="middle" font-size="10" fill="#ffffff">val=90</text>
+  <text x="251" y="124" text-anchor="middle" font-size="10" fill="#9aa0a6">rank 1</text>
+  <rect x="317" y="70" width="120" height="38" rx="6" fill="#34a853"/>
+  <text x="377" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Track E</text>
+  <text x="377" y="102" text-anchor="middle" font-size="10" fill="#ffffff">val=85</text>
+  <text x="377" y="124" text-anchor="middle" font-size="10" fill="#9aa0a6">rank 2</text>
+  <rect x="443" y="70" width="120" height="38" rx="6" fill="#ea4335"/>
+  <text x="503" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Track B*</text>
+  <text x="503" y="102" text-anchor="middle" font-size="10" fill="#ffffff">val=80</text>
+  <text x="503" y="124" text-anchor="middle" font-size="10" fill="#9aa0a6">rank 3</text>
+  <rect x="569" y="70" width="120" height="38" rx="6" fill="#34a853"/>
+  <text x="629" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Track F</text>
+  <text x="629" y="102" text-anchor="middle" font-size="10" fill="#ffffff">val=75</text>
+  <text x="629" y="124" text-anchor="middle" font-size="10" fill="#9aa0a6">rank 4</text>
+  <line x1="440" y1="60" x2="440" y2="138" stroke="#1a73e8" stroke-width="2" stroke-dasharray="6 3"/>
+  <text x="440" y="54" text-anchor="middle" font-size="12" font-weight="bold" fill="#1a73e8">N = 3</text>
+  <line x1="692" y1="60" x2="692" y2="138" stroke="#ea4335" stroke-width="2" stroke-dasharray="6 3"/>
+  <text x="692" y="54" text-anchor="middle" font-size="12" font-weight="bold" fill="#ea4335">N+X = 5</text>
+  <rect x="200" y="160" width="18" height="18" rx="3" fill="#34a853"/>
+  <text x="230" y="174" text-anchor="start" font-size="12" fill="#5f6368">Other&#x27;s track</text>
+  <rect x="380" y="160" width="18" height="18" rx="3" fill="#ea4335"/>
+  <text x="410" y="174" text-anchor="start" font-size="12" fill="#5f6368">Self-published (Track A*, B*)</text>
+  <rect x="60" y="200" width="720" height="75" rx="8" fill="#e8f0fe"/>
+  <text x="420" y="222" text-anchor="middle" font-size="12" fill="#174ea6">Pure subscriber (no self-exclusion): selects ranks 0, 1, 2  -&gt;  D, A, E</text>
+  <text x="420" y="244" text-anchor="middle" font-size="12" fill="#174ea6">Pub-subscriber publishing A*, B*: skips self, selects D, E, F  -&gt;  needs rank 4</text>
+  <text x="420" y="264" text-anchor="middle" font-size="12" fill="#c5221f">Without N+X sizing, rank 4 (Track F) would be outside the snapshot!</text>
+</svg>
+<div class="diagram-caption">Figure 3: N+X snapshot sizing ensures pub-subscribers can find enough non-self tracks even when their own tracks dominate the top positions.</div>
+</div>
+<h3>Snapshot Rebuild</h3>
+<p>When a rebuild is triggered (via <code>flush()</code> or <code>registerTrack()</code>), the tracker:</p>
+<ol>
+  <li>Collects all entries from <code>trackIndex_</code> into a vector.</li>
+  <li>Sorts by <code>(propertyValue DESC, arrivalSeq ASC)</code> -- higher values first, earlier arrivals win ties.</li>
+  <li>Truncates to <code>min(total, maxN + maxTracksPerPublisher)</code> entries.</li>
+  <li>Atomically stores the new snapshot via <code>std::atomic_store</code>.</li>
+  <li>Increments <code>snapshotVersion_</code>.</li>
+  <li>Fires <code>onSnapshotChanged(oldSnapshot, newSnapshot)</code> callback.</li>
+</ol>
+<pre><code>struct TrackRank {
+    FullTrackName ftn;
+    uint64_t propertyValue;      // sort key (descending)
+    uint64_t arrivalSeq;         // tie-breaker (ascending)
+    steady_clock::time_point lastUpdateTs;
+    MoQSession* publisherRaw;    // for self-exclusion
+
+    bool operator&gt;(const TrackRank&amp; o) const {
+        if (propertyValue != o.propertyValue)
+            return propertyValue &gt; o.propertyValue;
+        return arrivalSeq &lt; o.arrivalSeq;
+    }
+};</code></pre>
+<h2 id="lockfree">Lock-Free Reads</h2>
+<p>The critical design choice: egress threads (potentially thousands) read the snapshot without any lock. This is achieved via <code>std::atomic<std::shared_ptr<Snapshot>></code>.</p>
+<div class="diagram">
+<svg viewBox="0 0 840 260" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Write Path vs Read Path Concurrency</text>
+  <rect x="30" y="55" width="350" height="170" rx="12" fill="#fce8e6" stroke="#ea4335" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="205" y="78" text-anchor="middle" font-size="12" font-family="Google Sans" font-weight="500" fill="#c5221f">WRITE PATH (mutex-protected)</text>
+  <rect x="50" y="90" width="140" height="35" rx="6" fill="#ea4335"/>
+  <text x="120" y="113" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">updateSortValue</text>
+  <defs><marker id="arr_4340807104_5" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#ea4335"/></marker></defs>
+  <line x1="190" y1="107" x2="220" y2="107" stroke="#ea4335" stroke-width="1.5" marker-end="url(#arr_4340807104_5)"/>
+  <rect x="225" y="90" width="80" height="35" rx="6" fill="#ea4335"/>
+  <text x="265" y="113" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">dirty=1</text>
+  <rect x="50" y="140" width="100" height="35" rx="6" fill="#ea4335"/>
+  <text x="100" y="163" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">flush()</text>
+  <defs><marker id="arr_4340807104_11" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#ea4335"/></marker></defs>
+  <line x1="150" y1="157" x2="180" y2="157" stroke="#ea4335" stroke-width="1.5" marker-end="url(#arr_4340807104_11)"/>
+  <rect x="185" y="140" width="120" height="35" rx="6" fill="#ea4335"/>
+  <text x="245" y="163" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">rebuildSnap</text>
+  <defs><marker id="arr_4340807104_15" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#ea4335"/></marker></defs>
+  <line x1="305" y1="157" x2="340" y2="157" stroke="#ea4335" stroke-width="1.5" marker-end="url(#arr_4340807104_15)"/>
+  <rect x="355" y="100" width="80" height="80" rx="10" fill="#ffffff" stroke="#1a73e8" stroke-width="2.5"/>
+  <text x="395" y="135" text-anchor="middle" font-size="12" font-weight="bold" fill="#1a73e8">atomic</text>
+  <text x="395" y="152" text-anchor="middle" font-size="11" fill="#1a73e8">store</text>
+  <rect x="460" y="55" width="350" height="170" rx="12" fill="#e6f4ea" stroke="#34a853" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="635" y="78" text-anchor="middle" font-size="12" font-family="Google Sans" font-weight="500" fill="#137333">READ PATH (lock-free)</text>
+  <rect x="480" y="95" width="80" height="35" rx="6" fill="#34a853"/>
+  <text x="520" y="118" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">atomic</text>
+  <text x="520" y="133" text-anchor="middle" font-size="1" fill="#ffffff"></text>
+  <rect x="480" y="95" width="80" height="35" rx="6" fill="#34a853"/>
+  <text x="520" y="118" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">load</text>
+  <defs><marker id="arr_4340807104_27" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#34a853"/></marker></defs>
+  <line x1="560" y1="112" x2="590" y2="112" stroke="#34a853" stroke-width="1.5" marker-end="url(#arr_4340807104_27)"/>
+  <rect x="595" y="95" width="100" height="35" rx="6" fill="#34a853"/>
+  <text x="645" y="118" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">evaluate</text>
+  <rect x="595" y="145" width="100" height="30" rx="6" fill="#34a853" opacity="0.7"/>
+  <text x="645" y="165" text-anchor="middle" font-size="9" fill="#ffffff">subscriber 1</text>
+  <rect x="595" y="180" width="100" height="30" rx="6" fill="#34a853" opacity="0.5"/>
+  <text x="645" y="200" text-anchor="middle" font-size="9" fill="#ffffff">subscriber N</text>
+  <text x="725" y="165" text-anchor="start" font-size="10" fill="#137333">no</text>
+  <text x="725" y="180" text-anchor="start" font-size="10" fill="#137333">contention</text>
+</svg>
+<div class="diagram-caption">Figure 4: Write path is serialized behind a mutex; read path uses atomic shared_ptr load -- zero contention between egress threads.</div>
+</div>
+<pre><code>// Write path (cold, mutex-protected)
+void SimpleTopNTracker::rebuildSnapshot() {
+    // ... sort trackIndex_, build new vector ...
+    std::atomic_store(&amp;snapshot_, newSnapshot);
+    snapshotVersion_++;
+}
+
+// Read path (hot, lock-free)
+std::shared_ptr&lt;Snapshot&gt; SimpleTopNTracker::loadSnapshot() {
+    return std::atomic_load(&amp;snapshot_);
+}</code></pre>
+<h2 id="flush">Coalesced Flush Strategy</h2>
+<p><code>updateSortValue()</code> does <strong>not</strong> rebuild the snapshot immediately. Instead, it sets a <code>dirty_</code> flag. The actual rebuild is deferred until <code>flush()</code> is called, which respects a configurable <code>flushInterval</code>.</p>
+<div class="card card-yellow">
+  <h4>Why coalesce?</h4>
+  <p style="margin-bottom:0">In a conference with 50 publishers each sending audio level updates at 50 Hz, the relay receives 2,500 value updates per second. Rebuilding the snapshot on every update would be wasteful -- most rank changes are within the same top-N set. Coalescing batches these into periodic rebuilds.</p>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 840 200" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Coalesced Flush Timeline</text>
+  <line x1="60" y1="90" x2="780" y2="90" stroke="#dadce0" stroke-width="2"/>
+  <circle cx="100" cy="90" r="5" fill="#ea4335"/>
+  <text x="100" y="72" text-anchor="middle" font-size="10" fill="#ea4335">update</text>
+  <text x="100" y="86" text-anchor="middle" font-size="10" fill="#ea4335">val=80</text>
+  <circle cx="180" cy="90" r="5" fill="#ea4335"/>
+  <text x="180" y="72" text-anchor="middle" font-size="10" fill="#ea4335">update</text>
+  <text x="180" y="86" text-anchor="middle" font-size="10" fill="#ea4335">val=85</text>
+  <circle cx="240" cy="90" r="5" fill="#ea4335"/>
+  <text x="240" y="72" text-anchor="middle" font-size="10" fill="#ea4335">update</text>
+  <text x="240" y="86" text-anchor="middle" font-size="10" fill="#ea4335">val=90</text>
+  <circle cx="320" cy="90" r="5" fill="#34a853"/>
+  <text x="320" y="114" text-anchor="middle" font-size="10" fill="#34a853">flush()</text>
+  <circle cx="420" cy="90" r="5" fill="#ea4335"/>
+  <text x="420" y="72" text-anchor="middle" font-size="10" fill="#ea4335">update</text>
+  <text x="420" y="86" text-anchor="middle" font-size="10" fill="#ea4335">val=70</text>
+  <circle cx="500" cy="90" r="5" fill="#ea4335"/>
+  <text x="500" y="72" text-anchor="middle" font-size="10" fill="#ea4335">update</text>
+  <text x="500" y="86" text-anchor="middle" font-size="10" fill="#ea4335">val=95</text>
+  <circle cx="560" cy="90" r="5" fill="#ea4335"/>
+  <text x="560" y="72" text-anchor="middle" font-size="10" fill="#ea4335">update</text>
+  <text x="560" y="86" text-anchor="middle" font-size="10" fill="#ea4335">val=60</text>
+  <circle cx="640" cy="90" r="5" fill="#34a853"/>
+  <text x="640" y="114" text-anchor="middle" font-size="10" fill="#34a853">flush()</text>
+  <rect x="95" y="96" width="225" height="14" rx="3" fill="#ea4335" opacity="0.15"/>
+  <text x="207" y="107" text-anchor="middle" font-size="9" fill="#ea4335">dirty = true</text>
+  <rect x="415" y="96" width="225" height="14" rx="3" fill="#ea4335" opacity="0.15"/>
+  <text x="527" y="107" text-anchor="middle" font-size="9" fill="#ea4335">dirty = true</text>
+  <text x="320" y="140" text-anchor="middle" font-size="10" font-weight="bold" fill="#34a853">rebuild snapshot</text>
+  <text x="320" y="154" text-anchor="middle" font-size="9" fill="#9aa0a6">(coalesces 3 updates)</text>
+  <text x="640" y="140" text-anchor="middle" font-size="10" font-weight="bold" fill="#34a853">rebuild snapshot</text>
+  <text x="640" y="154" text-anchor="middle" font-size="9" fill="#9aa0a6">(coalesces 3 updates)</text>
+  <text x="420" y="30" text-anchor="middle" font-size="11" font-weight="bold" fill="#1a73e8">flushInterval</text>
+  <line x1="320" y1="42" x2="640" y2="42" stroke="#1a73e8" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <defs><marker id="arr_4341613232_34" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a73e8"/></marker></defs>
+  <line x1="320" y1="42" x2="320" y2="52" stroke="#1a73e8" stroke-width="1.5" marker-end="url(#arr_4341613232_34)"/>
+  <defs><marker id="arr_4341613232_36" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a73e8"/></marker></defs>
+  <line x1="640" y1="42" x2="640" y2="52" stroke="#1a73e8" stroke-width="1.5" marker-end="url(#arr_4341613232_36)"/>
+</svg>
+<div class="diagram-caption">Figure 5: Multiple value updates between flushes are coalesced into a single snapshot rebuild, reducing CPU work.</div>
+</div>
+<h2 id="ranking">SimpleTopNRanking</h2>
+<p><code>SimpleTopNRanking</code> wraps <code>SimpleTopNTracker</code> and adds per-session selection state. It is the component that decides which tracks each individual subscriber receives.</p>
+<h3>Two Session Types</h3>
+<table>
+<tr><th>Type</th><th>Self-Exclusion?</th><th>Grouping</th><th>Optimization</th></tr>
+<tr><td>Pure Subscriber</td><td>No</td><td>Grouped by N value</td><td>Single shared selection set per group</td></tr>
+<tr><td>Publisher-Subscriber</td><td>Yes (skip own tracks)</td><td>Individual</td><td>Cached self-position for fast rejection</td></tr>
+</table>
+<div class="diagram">
+<svg viewBox="0 0 840 280" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Session Classification and Selection Strategies</text>
+  <rect x="40" y="55" width="360" height="195" rx="12" fill="#e6f4ea" stroke="#34a853" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="220" y="78" text-anchor="middle" font-size="12" font-family="Google Sans" font-weight="500" fill="#137333">PURE SUBSCRIBERS</text>
+  <rect x="60" y="95" width="130" height="35" rx="6" fill="#34a853"/>
+  <text x="125" y="118" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">N=2 Group</text>
+  <rect x="60" y="140" width="95" height="25" rx="4" fill="#34a853" opacity="0.6"/>
+  <text x="107" y="157" text-anchor="middle" font-size="10" fill="#ffffff">Sub A</text>
+  <rect x="165" y="140" width="95" height="25" rx="4" fill="#34a853" opacity="0.6"/>
+  <text x="212" y="157" text-anchor="middle" font-size="10" fill="#ffffff">Sub B</text>
+  <rect x="60" y="170" width="95" height="25" rx="4" fill="#34a853" opacity="0.4"/>
+  <text x="107" y="187" text-anchor="middle" font-size="10" fill="#ffffff">Sub C</text>
+  <rect x="220" y="95" width="130" height="35" rx="6" fill="#34a853"/>
+  <text x="285" y="118" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">N=5 Group</text>
+  <rect x="220" y="140" width="95" height="25" rx="4" fill="#34a853" opacity="0.6"/>
+  <text x="267" y="157" text-anchor="middle" font-size="10" fill="#ffffff">Sub D</text>
+  <rect x="60" y="210" width="300" height="30" rx="6" fill="#ffffff" stroke="#34a853" stroke-width="1"/>
+  <text x="210" y="230" text-anchor="middle" font-size="11" fill="#137333">Compute once per group, share selection set</text>
+  <rect x="440" y="55" width="360" height="195" rx="12" fill="#fef7e0" stroke="#fbbc04" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="620" y="78" text-anchor="middle" font-size="12" font-family="Google Sans" font-weight="500" fill="#b06000">PUBLISHER-SUBSCRIBERS</text>
+  <rect x="460" y="95" width="160" height="55" rx="6" fill="#f29900"/>
+  <text x="540" y="116" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Panelist P1</text>
+  <text x="540" y="134" text-anchor="middle" font-size="9" fill="#ffffff">publishes 2 tracks</text>
+  <rect x="640" y="95" width="140" height="55" rx="6" fill="#f29900"/>
+  <text x="710" y="116" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Panelist P2</text>
+  <text x="710" y="134" text-anchor="middle" font-size="9" fill="#ffffff">publishes 1 track</text>
+  <rect x="460" y="170" width="320" height="30" rx="6" fill="#ffffff" stroke="#f29900" stroke-width="1"/>
+  <text x="620" y="190" text-anchor="middle" font-size="11" fill="#b06000">Individual reconciliation with self-exclusion</text>
+  <rect x="460" y="210" width="320" height="30" rx="6" fill="#ffffff" stroke="#f29900" stroke-width="1"/>
+  <text x="620" y="230" text-anchor="middle" font-size="11" fill="#b06000">Cached lastSelfPosition for O(1) fast rejection</text>
+</svg>
+<div class="diagram-caption">Figure 6: Pure subscribers share computation; publisher-subscribers need individual self-exclusion.</div>
+</div>
+<h2 id="self-exclusion">Self-Exclusion Algorithm</h2>
+<p>Publisher-subscribers must not receive their own tracks in the top-N. The naive approach -- scanning the entire snapshot for each subscriber -- would be O(snapshot_size) per evaluation. The Simple design uses a <strong>cached self-position</strong> for O(1) fast rejection.</p>
+<h3>Fast Rejection Predicate</h3>
+<pre><code>// O(1) fast rejection: can this track possibly be in top-N non-self?
+static bool mightBeInTopN(
+    size_t trackPosition,   // position of track in snapshot
+    uint64_t n,             // subscriber&#x27;s requested top-N
+    uint8_t lastSelfPos     // cached position of furthest self-track
+) {
+    return trackPosition &lt; n + lastSelfPos + 1;
+}</code></pre>
+<p>If <code>mightBeInTopN()</code> returns false, the track is <strong>definitely</strong> not in this subscriber's top-N -- no further scanning needed. Only when it returns true does the system fall back to a linear scan counting non-self tracks.</p>
+<div class="diagram">
+<svg viewBox="0 0 840 280" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Self-Exclusion Fast Rejection Example (N=3)</text>
+  <rect x="50" y="80" width="95" height="38" rx="6" fill="#34a853"/>
+  <text x="97" y="96" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">Track D</text>
+  <text x="97" y="112" text-anchor="middle" font-size="9" fill="#ffffff">val=95</text>
+  <text x="97" y="132" text-anchor="middle" font-size="9" fill="#9aa0a6">pos 0</text>
+  <text x="97" y="72" text-anchor="middle" font-size="8" font-weight="bold" fill="#34a853">SELECTED</text>
+  <rect x="151" y="80" width="95" height="38" rx="6" fill="#ea4335" opacity="0.6"/>
+  <text x="198" y="96" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">Track A*</text>
+  <text x="198" y="112" text-anchor="middle" font-size="9" fill="#ffffff">val=90</text>
+  <text x="198" y="132" text-anchor="middle" font-size="9" fill="#9aa0a6">pos 1</text>
+  <rect x="252" y="80" width="95" height="38" rx="6" fill="#34a853"/>
+  <text x="299" y="96" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">Track E</text>
+  <text x="299" y="112" text-anchor="middle" font-size="9" fill="#ffffff">val=85</text>
+  <text x="299" y="132" text-anchor="middle" font-size="9" fill="#9aa0a6">pos 2</text>
+  <text x="299" y="72" text-anchor="middle" font-size="8" font-weight="bold" fill="#34a853">SELECTED</text>
+  <rect x="353" y="80" width="95" height="38" rx="6" fill="#ea4335" opacity="0.6"/>
+  <text x="400" y="96" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">Track B*</text>
+  <text x="400" y="112" text-anchor="middle" font-size="9" fill="#ffffff">val=80</text>
+  <text x="400" y="132" text-anchor="middle" font-size="9" fill="#9aa0a6">pos 3</text>
+  <rect x="454" y="80" width="95" height="38" rx="6" fill="#34a853"/>
+  <text x="501" y="96" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">Track F</text>
+  <text x="501" y="112" text-anchor="middle" font-size="9" fill="#ffffff">val=75</text>
+  <text x="501" y="132" text-anchor="middle" font-size="9" fill="#9aa0a6">pos 4</text>
+  <text x="501" y="72" text-anchor="middle" font-size="8" font-weight="bold" fill="#34a853">SELECTED</text>
+  <rect x="555" y="80" width="95" height="38" rx="6" fill="#34a853"/>
+  <text x="602" y="96" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">Track G</text>
+  <text x="602" y="112" text-anchor="middle" font-size="9" fill="#ffffff">val=70</text>
+  <text x="602" y="132" text-anchor="middle" font-size="9" fill="#9aa0a6">pos 5</text>
+  <text x="602" y="72" text-anchor="middle" font-size="8" font-weight="bold" fill="#34a853">SELECTED</text>
+  <rect x="656" y="80" width="95" height="38" rx="6" fill="#34a853" opacity="0.3"/>
+  <text x="703" y="96" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">Track H</text>
+  <text x="703" y="112" text-anchor="middle" font-size="9" fill="#ffffff">val=65</text>
+  <text x="703" y="132" text-anchor="middle" font-size="9" fill="#9aa0a6">pos 6</text>
+  <text x="400" y="148" text-anchor="middle" font-size="10" font-weight="bold" fill="#ea4335">lastSelfPos = 3</text>
+  <rect x="551" y="64" width="206" height="56" rx="6" fill="#ea4335" stroke="#ea4335" stroke-width="1" stroke-dasharray="4 3" opacity="0.08"/>
+  <text x="650" y="58" text-anchor="middle" font-size="9" font-weight="bold" fill="#ea4335">FAST REJECT ZONE</text>
+  <text x="650" y="152" text-anchor="middle" font-size="9" fill="#ea4335">pos &gt;= N + lastSelfPos + 1 = 7</text>
+  <line x1="552" y1="50" x2="552" y2="130" stroke="#1a73e8" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="552" y="164" text-anchor="middle" font-size="10" font-weight="bold" fill="#1a73e8">N + X = 5</text>
+  <rect x="50" y="170" width="740" height="85" rx="8" fill="#e8f0fe"/>
+  <text x="420" y="192" text-anchor="middle" font-size="12" fill="#174ea6">For subscriber publishing A* and B*, wanting top-3 non-self:</text>
+  <text x="420" y="212" text-anchor="middle" font-size="11" fill="#174ea6">Selected: D (pos 0), E (pos 2), F (pos 4) -- skipping self-tracks A*, B*</text>
+  <text x="420" y="232" text-anchor="middle" font-size="11" fill="#b06000">Track G at pos 5: mightBeInTopN(5, 3, 3) = 5 &lt; 7 = true -&gt; scan needed</text>
+  <text x="420" y="248" text-anchor="middle" font-size="11" fill="#c5221f">Track H at pos 6: mightBeInTopN(6, 3, 3) = 6 &lt; 7 = true, but scan rejects</text>
+</svg>
+<div class="diagram-caption">Figure 7: Fast rejection eliminates tracks beyond position N + lastSelfPos + 1 without scanning.</div>
+</div>
+<h2 id="delta">Delta Updates (In-Place)</h2>
+<p>When a snapshot changes, the system does <strong>not</strong> rebuild each subscriber's selection set from scratch. Instead, it computes the <strong>delta</strong> between old and new selections and applies in-place insertions and erasures.</p>
+<pre><code>// In-place delta computation
+void onSnapshotChanged(oldSnapshot, newSnapshot) {
+    for each group (pure subscribers with same N):
+        effectiveN = min(N, newSnapshot.size());
+
+        // 1. Find evictions: in old set but not in new top-N
+        evictions = [];
+        for track in group.selectedTracks:
+            if track not in newSnapshot[0..effectiveN]:
+                evictions.push(track);
+
+        // 2. Find selections: in new top-N but not in old set
+        selections = [];
+        for i in 0..effectiveN:
+            if newSnapshot[i].ftn not in group.selectedTracks:
+                selections.push(newSnapshot[i].ftn);
+
+        // 3. Apply deltas (O(changes), not O(N))
+        for track in evictions:
+            group.selectedTracks.erase(track);
+            fire onEvicted(track, session);
+        for track in selections:
+            group.selectedTracks.insert(track);
+            fire onSelected(track, session);
+}</code></pre>
+<h3>Skip Optimizations</h3>
+<p>Before computing deltas, two checks can skip the entire computation:</p>
+<table>
+<tr><th>Check</th><th>Condition</th><th>Reasoning</th></tr>
+<tr><td>All-selected fast path</td><td>`N &gt;= snapshot.size()` and no membership change</td><td>Every track is selected; if no tracks added/removed, nothing changed</td></tr>
+<tr><td>Boundary unchanged</td><td>`topNBoundaryChanged()` returns false</td><td>Compares the first N entries of old vs new snapshot -- if identical, skip</td></tr>
+</table>
+<h2 id="ingest">Ingest Path: Property Extraction</h2>
+<p>The <code>TopNFilter</code> sits in the publish pipeline as a <code>TrackConsumerFilter</code>. It intercepts every published object, extracts integer extension values matching registered property types, and fires observer callbacks.</p>
+<div class="diagram">
+<svg viewBox="0 0 840 160" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Ingest Pipeline</text>
+  <rect x="30" y="60" width="155" height="45" rx="8" fill="#1a73e8"/>
+  <text x="107" y="88" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Publisher</text>
+  <rect x="200" y="60" width="155" height="45" rx="8" fill="#ea4335"/>
+  <text x="277" y="88" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">TopNFilter</text>
+  <rect x="410" y="60" width="155" height="45" rx="8" fill="#f29900"/>
+  <text x="487" y="88" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">SubgroupConsumer</text>
+  <rect x="630" y="60" width="155" height="45" rx="8" fill="#34a853"/>
+  <text x="707" y="88" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Cache/Forwarder</text>
+  <defs><marker id="arr_4340949856_9" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5f6368"/></marker></defs>
+  <line x1="185" y1="82" x2="195" y2="82" stroke="#5f6368" stroke-width="1.5" marker-end="url(#arr_4340949856_9)"/>
+  <defs><marker id="arr_4340949856_11" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5f6368"/></marker></defs>
+  <line x1="355" y1="82" x2="405" y2="82" stroke="#5f6368" stroke-width="1.5" marker-end="url(#arr_4340949856_11)"/>
+  <defs><marker id="arr_4340949856_13" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5f6368"/></marker></defs>
+  <line x1="565" y1="82" x2="625" y2="82" stroke="#5f6368" stroke-width="1.5" marker-end="url(#arr_4340949856_13)"/>
+  <text x="265" y="125" text-anchor="middle" font-size="10" fill="#ea4335">checkProperties()</text>
+  <defs><marker id="arr_4340949856_16" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#ea4335"/></marker></defs>
+  <line x1="265" y1="105" x2="265" y2="115" stroke="#ea4335" stroke-width="1.5" marker-end="url(#arr_4340949856_16)"/>
+  <text x="265" y="142" text-anchor="middle" font-size="10" fill="#ea4335">-&gt; onValueChanged</text>
+  <text x="265" y="155" text-anchor="middle" font-size="10" fill="#ea4335">-&gt; updateSortValue()</text>
+</svg>
+<div class="diagram-caption">Figure 8: TopNFilter intercepts objects in the publish pipeline and extracts property values.</div>
+</div>
+<pre><code>void TopNFilter::checkProperties(const Extensions&amp; extensions) {
+    for (auto&amp; [propertyType, entry] : observers_) {
+        auto val = extensions.getIntExtension(propertyType);
+        if (val.has_value()) {
+            // Update activity timestamp
+            if (activityTarget_) *activityTarget_ = now();
+
+            // Fire value change callback (if changed)
+            if (entry.lastSeenValue != val) {
+                entry.lastSeenValue = val;
+                entry.observer.onValueChanged(*val);
+            }
+
+            // Throttled activity notification
+            if (now() - lastActivityNotify_ &gt; activityThreshold_)
+                entry.observer.onActivity();
+        }
+    }
+}</code></pre>
+<h2 id="egress">Egress Path: Filter Evaluation</h2>
+<p>On the egress side, when the relay is about to forward an object to a subscriber, it evaluates whether the track is in the subscriber's current top-N selection.</p>
+<div class="diagram">
+<svg viewBox="0 0 840 200" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Egress Filter Evaluation Flow</text>
+  <rect x="40" y="50" width="140" height="45" rx="8" fill="#1a73e8"/>
+  <text x="110" y="78" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Object arrives</text>
+  <defs><marker id="arr_4341253712_3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5f6368"/></marker></defs>
+  <line x1="180" y1="72" x2="210" y2="72" stroke="#5f6368" stroke-width="1.5" marker-end="url(#arr_4341253712_3)"/>
+  <rect x="215" y="50" width="140" height="45" rx="8" fill="#34a853"/>
+  <text x="285" y="72" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">loadSnapshot()</text>
+  <text x="285" y="88" text-anchor="middle" font-size="9" fill="#ffffff">lock-free</text>
+  <defs><marker id="arr_4341253712_8" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5f6368"/></marker></defs>
+  <line x1="355" y1="72" x2="385" y2="72" stroke="#5f6368" stroke-width="1.5" marker-end="url(#arr_4341253712_8)"/>
+  <rect x="390" y="50" width="180" height="45" rx="8" fill="#f29900"/>
+  <text x="480" y="68" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">isInTopN?</text>
+  <text x="480" y="86" text-anchor="middle" font-size="9" fill="#ffffff">(with self-exclusion)</text>
+  <defs><marker id="arr_4341253712_13" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5f6368"/></marker></defs>
+  <line x1="480" y1="95" x2="480" y2="130" stroke="#5f6368" stroke-width="1.5" marker-end="url(#arr_4341253712_13)"/>
+  <rect x="390" y="135" width="85" height="35" rx="6" fill="#34a853"/>
+  <text x="432" y="157" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Forward</text>
+  <rect x="490" y="135" width="85" height="35" rx="6" fill="#ea4335"/>
+  <text x="532" y="157" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Drop</text>
+  <text x="440" y="128" text-anchor="middle" font-size="10" fill="#34a853">yes</text>
+  <text x="530" y="128" text-anchor="middle" font-size="10" fill="#ea4335">no</text>
+  <line x1="480" y1="130" x2="432" y2="135" stroke="#34a853" stroke-width="1.5"/>
+  <line x1="480" y1="130" x2="532" y2="135" stroke="#ea4335" stroke-width="1.5"/>
+  <rect x="620" y="50" width="180" height="80" rx="8" fill="#e8f0fe" stroke="#1a73e8" stroke-width="1"/>
+  <text x="710" y="72" text-anchor="middle" font-size="10" font-weight="bold" fill="#1a73e8">onSnapshotChanged</text>
+  <text x="710" y="90" text-anchor="middle" font-size="10" fill="#1a73e8">-&gt; SUBSCRIBE_DES</text>
+  <text x="710" y="108" text-anchor="middle" font-size="10" fill="#1a73e8">-&gt; UNSUBSCRIBE_DES</text>
+  <text x="710" y="126" text-anchor="middle" font-size="9" fill="#9aa0a6">(selection delta signals)</text>
+</svg>
+<div class="diagram-caption">Figure 9: Each object is evaluated against the current snapshot; selection changes trigger subscription delta signals.</div>
+</div>
+<h2 id="wiring">Relay Integration Wiring</h2>
+<p>The <code>MoqxRelay</code> creates rankings per (namespace, property_type) pair via <code>getOrCreateRanking()</code>. It uses the <code>TopNRankingFactory</code> to instantiate either Simple or Complex mode at runtime.</p>
+<pre><code>// Factory creates the right implementation
+auto ranking = TopNRankingFactory::create(
+    TopNRankingMode::Simple,  // or Complex
+    propertyType,
+    maxDeselected,
+    idleTimeout,
+    sweepThrottle,
+    getLastActivity,
+    onBatchSelected,      // callback: batch-notify pure subscribers
+    onSelected,           // callback: track promoted for a session
+    onEvicted             // callback: track demoted for a session
+);</code></pre>
+<p>The relay wires the filter chain at publish time:</p>
+<ol>
+  <li><strong>Publisher connects</strong> -> relay creates <code>TopNFilter</code> in the consumer chain.</li>
+  <li><code>TopNFilter.registerObserver(propertyType, observer)</code> connects value changes to the tracker.</li>
+  <li><strong>Subscriber connects</strong> with <code>TRACK_FILTER</code> -> relay calls <code>addSessionToTopNGroup(N, session)</code>.</li>
+  <li><strong>Value changes</strong> flow: <code>TopNFilter</code> -> <code>updateSortValue()</code> -> <code>flush()</code> -> snapshot rebuild.</li>
+  <li><strong>Snapshot changes</strong> fire callbacks -> <code>SimpleTopNRanking.onSnapshotChanged()</code> -> delta select/evict.</li>
+  <li><strong>Delta signals</strong> -> relay sends <code>SUBSCRIBE_DES</code> / <code>UNSUBSCRIBE_DES</code> to affected subscribers.</li>
+</ol>
+<h2 id="data-structures">Data Structures Reference</h2>
+<h3>TrackRank</h3>
+<p>Element of the immutable sorted snapshot vector:</p>
+<pre><code>struct TrackRank {
+    FullTrackName ftn;
+    uint64_t propertyValue;
+    uint64_t arrivalSeq;
+    steady_clock::time_point lastUpdateTs;
+    MoQSession* publisherRaw;
+};
+// Sorted: propertyValue DESC, arrivalSeq ASC</code></pre>
+<h3>SessionSelectionState</h3>
+<p>Per-subscriber state maintained by <code>SimpleTopNRanking</code>:</p>
+<pre><code>struct SessionSelectionState {
+    uint64_t maxSelected;           // N value
+    bool forward;                   // whether to forward tracks
+    F14FastSet&lt;FullTrackName&gt; selectedTracks;  // currently active
+    uint8_t cachedLastSelfPosition; // for fast rejection
+    uint64_t cachedSnapshotVersion; // cache invalidation
+    bool isPublisher;              // pub-subscriber flag
+};</code></pre>
+<h3>PropertyObserver</h3>
+<p>Callback bundle registered on <code>TopNFilter</code>:</p>
+<pre><code>struct PropertyObserver {
+    std::function&lt;void(uint64_t)&gt; onValueChanged;  // new property value
+    std::function&lt;void()&gt; onTrackEnded;             // PUBLISH_DONE
+    std::function&lt;void()&gt; onActivity;               // throttled heartbeat
+};</code></pre>
+<h3>ITopNRanking Interface</h3>
+<p>Abstract interface enabling runtime mode switching:</p>
+<pre><code>class ITopNRanking {
+    virtual uint64_t propertyType() = 0;
+    virtual void registerTrack(ftn, initialValue, publisher) = 0;
+    virtual void updateSortValue(ftn, value) = 0;
+    virtual void removeTrack(ftn) = 0;
+    virtual void addSessionToTopNGroup(maxSelected, session, forward) = 0;
+    virtual void updateSessionForward(maxSelected, session, forward) = 0;
+    virtual void removeSessionFromTopNGroup(maxSelected, session) = 0;
+    virtual void sweepIdle() = 0;
+    virtual void flush() = 0;
+    virtual void setFlushInterval(interval) = 0;
+};</code></pre>
+<h2 id="performance">Performance Characteristics</h2>
+<table>
+<tr><th>Operation</th><th>Complexity</th><th>Path</th><th>Notes</th></tr>
+<tr><td>updateSortValue()</td><td><span class="badge badge-green">O(1)</span></td><td>Write</td><td>Sets dirty flag only; no rebuild</td></tr>
+<tr><td>flush() / rebuildSnapshot()</td><td><span class="badge badge-yellow">O(T log T)</span></td><td>Write</td><td>Sort all tracks; T = total track count</td></tr>
+<tr><td>loadSnapshot()</td><td><span class="badge badge-green">O(1)</span></td><td>Read</td><td>Atomic shared_ptr load</td></tr>
+<tr><td>shouldForward()</td><td><span class="badge badge-blue">O(N+X)</span></td><td>Read</td><td>Linear scan of snapshot</td></tr>
+<tr><td>isInTopNWithSelfExclusion()</td><td><span class="badge badge-blue">O(1) / O(N+X)</span></td><td>Read</td><td>O(1) fast rejection; O(N+X) worst case</td></tr>
+<tr><td>Delta select/evict</td><td><span class="badge badge-green">O(changes)</span></td><td>Write</td><td>Per-group; amortized O(1)</td></tr>
+<tr><td>sweepIdle()</td><td><span class="badge badge-yellow">O(N)</span></td><td>Write</td><td>Scans top-N positions; throttled</td></tr>
+</table>
+<h3>Scalability</h3>
+<ul>
+  <li><strong>10,000+ subscribers</strong>: Lock-free reads mean no contention on the egress hot path.</li>
+  <li><strong>Pure subscriber grouping</strong>: Same-N subscribers share a single selection computation.</li>
+  <li><strong>Coalesced flush</strong>: Batches 50+ value updates/sec into periodic rebuilds.</li>
+  <li><strong>Memory</strong>: O(N + X) snapshot per namespace -- typically small (e.g., 10-20 entries).</li>
+</ul>
+<div class="card card-grey">
+  <h4>Simple vs Complex Trade-off</h4>
+  <p style="margin-bottom:0">The Simple (N+X) mode gives up the Complex mode's deselected queue (for O(1) promotion on removal) and pre-computed waterline keys (for position-independent self-exclusion). In exchange, it achieves lock-free reads, simpler reasoning, and better throughput at scale.</p>
+</div>
+<h2 id="tests">Test Coverage</h2>
+<table>
+<tr><th>Test Suite</th><th>Focus</th><th>Scale</th></tr>
+<tr><td>SimpleTopNTrackerBaseTest</td><td>Core tracker logic: register, update, remove, sessions</td><td>~400 cases</td></tr>
+<tr><td>SimpleTopNTrackerLockFreeTest</td><td>Concurrent snapshot reads during writes</td><td>Stress test</td></tr>
+<tr><td>SimpleTopNTrackerFastRejectionTest</td><td>O(1) rejection with cached self-position</td><td>Boundary cases</td></tr>
+<tr><td>TopNFilterTest</td><td>Property observer callbacks, throttling</td><td>~100 cases</td></tr>
+<tr><td>PropertyRankingBaseTest</td><td>Complex mode: waterline, deselected queue</td><td>Unit tests</td></tr>
+<tr><td>PropertyRankingSelfExclusionTest</td><td>Complex mode self-exclusion</td><td>Unit tests</td></tr>
+<tr><td>TopNRankingComparisonTest</td><td>Simple vs Complex behavioral equivalence</td><td>Cross-validation</td></tr>
+<tr><td>TrackFilterLoadTest</td><td>E2E: 100 panelists + 10K subscribers, top-3</td><td>Load/stress</td></tr>
+<tr><td>SimpleTopNTrackerPerfTest</td><td>Throughput and latency distributions</td><td>Benchmarks</td></tr>
+</table>
+<p>The load test (<code>TrackFilterLoadTest</code>) validates correctness at scale: 100 publisher-subscribers with self-exclusion and 10,000+ pure subscribers all requesting top-3 tracks, verifying that each session receives exactly the expected selection.</p>
+<h2 id="comparison">Simple vs Complex: Design Comparison</h2>
+<p>The moqx relay ships two Top-N ranking implementations, selectable at runtime via <code>TopNRankingMode</code>. Both implement the same <code>ITopNRanking</code> interface and produce the same selection results for subscribers, but differ fundamentally in their internal data structures, concurrency model, and optimization strategies.</p>
+<h3>Architectural Philosophy</h3>
+<div class="card card-red">
+  <h4>Complex (PropertyRanking): Push-Based, Eager</h4>
+  <p style="margin-bottom:0">Maintains a <strong>sorted <code>std::map</code></strong> (red-black tree) as the live ranking. Every value update immediately repositions the track in the tree. Selection changes are <strong>eagerly pushed</strong> to sessions via callbacks at the moment a threshold is crossed. Self-exclusion is handled via <strong>waterline keys</strong> -- each pub-subscriber stores the RankKey of their Nth non-self track, and selection is determined by key comparison. A <strong>deselected queue</strong> provides O(1) promotion when tracks are removed.</p>
+</div>
+<div class="card card-green">
+  <h4>Simple (SimpleTopNTracker): Snapshot-Based, Deferred</h4>
+  <p style="margin-bottom:0">Maintains a <strong>flat sorted vector</strong> (snapshot) rebuilt periodically. Value updates set a dirty flag; actual recomputation is <strong>deferred to flush()</strong>. The snapshot is shared via <code>atomic<shared_ptr></code> for <strong>lock-free egress reads</strong>. Self-exclusion uses a <strong>cached position offset</strong> for O(1) fast rejection. Pure subscribers are <strong>grouped by N</strong> so selection is computed once per group, not once per session.</p>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 840 380" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Structural Comparison</text>
+  <rect x="20" y="50" width="390" height="300" rx="12" fill="#fce8e6" stroke="#ea4335" stroke-width="1" stroke-dasharray="6 3"/>
+  <text x="215" y="72" text-anchor="middle" font-size="13" font-family="Google Sans" font-weight="500" fill="#c5221f">COMPLEX (PropertyRanking)</text>
+  <rect x="40" y="90" width="160" height="45" rx="8" fill="#ea4335"/>
+  <text x="120" y="108" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">std::map</text>
+  <text x="120" y="126" text-anchor="middle" font-size="10" fill="#ffffff">red-black tree</text>
+  <rect x="220" y="90" width="170" height="45" rx="8" fill="#ea4335" opacity="0.8"/>
+  <text x="305" y="108" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">RankKey ordering</text>
+  <text x="305" y="126" text-anchor="middle" font-size="10" fill="#ffffff">std::greater&lt;&gt;</text>
+  <rect x="40" y="150" width="160" height="45" rx="8" fill="#ea4335" opacity="0.8"/>
+  <text x="120" y="168" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">TopNGroup</text>
+  <text x="120" y="186" text-anchor="middle" font-size="10" fill="#ffffff">per N value</text>
+  <rect x="220" y="150" width="170" height="45" rx="8" fill="#ea4335" opacity="0.7"/>
+  <text x="305" y="168" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Deselected Queue</text>
+  <text x="305" y="186" text-anchor="middle" font-size="10" fill="#ffffff">std::deque (FIFO)</text>
+  <rect x="40" y="210" width="160" height="45" rx="8" fill="#ea4335" opacity="0.7"/>
+  <text x="120" y="228" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Waterline Key</text>
+  <text x="120" y="246" text-anchor="middle" font-size="10" fill="#ffffff">per pub-subscriber</text>
+  <rect x="220" y="210" width="170" height="45" rx="8" fill="#ea4335" opacity="0.6"/>
+  <text x="305" y="228" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Rank Cache</text>
+  <text x="305" y="246" text-anchor="middle" font-size="10" fill="#ffffff">lazy rebuild</text>
+  <rect x="40" y="270" width="350" height="35" rx="6" fill="#ffffff" stroke="#ea4335" stroke-width="1"/>
+  <text x="215" y="292" text-anchor="middle" font-size="11" fill="#c5221f">Mutex on ALL paths (read + write)</text>
+  <rect x="40" y="315" width="350" height="25" rx="4" fill="#ea4335" opacity="0.15"/>
+  <text x="215" y="332" text-anchor="middle" font-size="10" fill="#c5221f">O(log T) insert/erase, O(T) rank cache rebuild</text>
+  <rect x="430" y="50" width="390" height="300" rx="12" fill="#e6f4ea" stroke="#34a853" stroke-width="1" stroke-dasharray="6 3"/>
+  <text x="625" y="72" text-anchor="middle" font-size="13" font-family="Google Sans" font-weight="500" fill="#137333">SIMPLE (SimpleTopNTracker)</text>
+  <rect x="450" y="90" width="160" height="45" rx="8" fill="#34a853"/>
+  <text x="530" y="108" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Snapshot</text>
+  <text x="530" y="126" text-anchor="middle" font-size="10" fill="#ffffff">sorted vector</text>
+  <rect x="630" y="90" width="170" height="45" rx="8" fill="#34a853" opacity="0.8"/>
+  <text x="715" y="108" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">atomic&lt;shared_ptr&gt;</text>
+  <text x="715" y="126" text-anchor="middle" font-size="10" fill="#ffffff">lock-free reads</text>
+  <rect x="450" y="150" width="160" height="45" rx="8" fill="#34a853" opacity="0.8"/>
+  <text x="530" y="168" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Subscriber Group</text>
+  <text x="530" y="186" text-anchor="middle" font-size="10" fill="#ffffff">shared by N</text>
+  <rect x="630" y="150" width="170" height="45" rx="8" fill="#34a853" opacity="0.7"/>
+  <text x="715" y="168" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Dirty Flag + Flush</text>
+  <text x="715" y="186" text-anchor="middle" font-size="10" fill="#ffffff">coalesced rebuilds</text>
+  <rect x="450" y="210" width="160" height="45" rx="8" fill="#34a853" opacity="0.7"/>
+  <text x="530" y="228" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Self-Position</text>
+  <text x="530" y="246" text-anchor="middle" font-size="10" fill="#ffffff">cached uint8</text>
+  <rect x="630" y="210" width="170" height="45" rx="8" fill="#34a853" opacity="0.6"/>
+  <text x="715" y="228" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">Delta Updates</text>
+  <text x="715" y="246" text-anchor="middle" font-size="10" fill="#ffffff">in-place insert/erase</text>
+  <rect x="450" y="270" width="350" height="35" rx="6" fill="#ffffff" stroke="#34a853" stroke-width="1"/>
+  <text x="625" y="292" text-anchor="middle" font-size="11" fill="#137333">Mutex on WRITE only; reads are lock-free</text>
+  <rect x="450" y="315" width="350" height="25" rx="4" fill="#34a853" opacity="0.15"/>
+  <text x="625" y="332" text-anchor="middle" font-size="10" fill="#137333">O(T log T) rebuild, but amortized via coalescing</text>
+</svg>
+<div class="diagram-caption">Figure 10: Side-by-side comparison of internal data structures and concurrency models.</div>
+</div>
+<h3>Detailed Feature Comparison</h3>
+<table>
+<tr><th>Aspect</th><th>Complex (PropertyRanking)</th><th>Simple (SimpleTopNTracker)</th></tr>
+<tr><td>Primary data structure</td><td>`std::map<RankKey, RankedEntry, greater<>>` (red-black tree)</td><td>`std::vector<TrackRank>` (sorted flat vector, immutable snapshot)</td></tr>
+<tr><td>Concurrency model</td><td><span class="badge badge-red">Mutex on all paths</span></td><td><span class="badge badge-green">Lock-free reads, mutex writes</span></td></tr>
+<tr><td>Update strategy</td><td>Immediate: erase old key, insert new key, check thresholds</td><td>Deferred: set dirty flag, coalesce, rebuild on flush()</td></tr>
+<tr><td>Rank computation</td><td>`std::distance()` with lazy rank cache (O(T) rebuild)</td><td>Implicit from vector index (O(1) after sort)</td></tr>
+<tr><td>Threshold detection</td><td>O(log G) binary search on sorted threshold vector</td><td>Full snapshot diff (but skipped when boundary unchanged)</td></tr>
+<tr><td>Self-exclusion method</td><td>Waterline key: `RankKey` of Nth non-self track per session</td><td>Cached position: `lastSelfPosition` uint8 + O(1) fast reject</td></tr>
+<tr><td>Deselected queue</td><td><span class="badge badge-green">Yes</span> -- `std::deque` FIFO, O(1) promotion</td><td><span class="badge badge-red">No</span> -- re-scan snapshot on removal</td></tr>
+<tr><td>Subscriber grouping</td><td>Per-TopNGroup (by N), but individual iteration</td><td>Pure subscribers share selection set; compute once per group</td></tr>
+<tr><td>Notification model</td><td>Eager push: callbacks fire at threshold crossing</td><td>Deferred push: callbacks fire at snapshot change (batch)</td></tr>
+<tr><td>Track state tracking</td><td>`TrackState::Selected/Deselected` per track per group</td><td>`selectedTracks` F14FastSet per session, delta-updated</td></tr>
+<tr><td>Idle sweep</td><td>Per TopNGroup: snapshot Selected, demote + promote</td><td>Scan snapshot up to maxN, remove stale tracks globally</td></tr>
+</table>
+<h3>Concurrency: The Key Difference</h3>
+<p>The most impactful difference is the concurrency model. The Complex implementation protects all access with a mutex -- reads and writes contend on the same lock. In a relay with 10,000 subscribers, every egress evaluation must acquire the lock, creating a serialization bottleneck.</p>
+<p>The Simple implementation splits the paths: writes take a mutex to rebuild the snapshot, but once the snapshot is atomically published, all egress threads read it lock-free via <code>std::atomic_load</code>. This is the fundamental reason the Simple mode scales better.</p>
+<div class="diagram">
+<svg viewBox="0 0 840 250" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Concurrency Under Load: 10K Subscribers</text>
+  <rect x="20" y="50" width="380" height="170" rx="12" fill="#fce8e6" stroke="#ea4335" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="210" y="72" text-anchor="middle" font-size="12" font-family="Google Sans" font-weight="500" fill="#c5221f">COMPLEX: Single Mutex</text>
+  <rect x="40" y="90" width="38" height="25" rx="4" fill="#ea4335" opacity="0.4"/>
+  <text x="59" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S1</text>
+  <rect x="84" y="90" width="38" height="25" rx="4" fill="#ea4335" opacity="0.47000000000000003"/>
+  <text x="103" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S2</text>
+  <rect x="128" y="90" width="38" height="25" rx="4" fill="#ea4335" opacity="0.54"/>
+  <text x="147" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S3</text>
+  <rect x="172" y="90" width="38" height="25" rx="4" fill="#ea4335" opacity="0.6100000000000001"/>
+  <text x="191" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S4</text>
+  <rect x="216" y="90" width="38" height="25" rx="4" fill="#ea4335" opacity="0.68"/>
+  <text x="235" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S5</text>
+  <rect x="260" y="90" width="38" height="25" rx="4" fill="#ea4335" opacity="0.75"/>
+  <text x="279" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S6</text>
+  <rect x="304" y="90" width="38" height="25" rx="4" fill="#ea4335" opacity="0.8200000000000001"/>
+  <text x="323" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S7</text>
+  <rect x="348" y="90" width="38" height="25" rx="4" fill="#ea4335" opacity="0.8900000000000001"/>
+  <text x="367" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S8</text>
+  <text x="210" y="130" text-anchor="middle" font-size="16" fill="#ea4335">...</text>
+  <rect x="40" y="140" width="340" height="28" rx="6" fill="#ffffff" stroke="#ea4335" stroke-width="1"/>
+  <text x="210" y="158" text-anchor="middle" font-size="10" fill="#c5221f">All 10K sessions contend on same mutex</text>
+  <rect x="40" y="178" width="340" height="28" rx="6" fill="#ea4335" opacity="0.15"/>
+  <text x="210" y="196" text-anchor="middle" font-size="10" fill="#c5221f">Writer blocks ALL readers during update</text>
+  <rect x="430" y="50" width="390" height="170" rx="12" fill="#e6f4ea" stroke="#34a853" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="625" y="72" text-anchor="middle" font-size="12" font-family="Google Sans" font-weight="500" fill="#137333">SIMPLE: Lock-Free Reads</text>
+  <rect x="450" y="90" width="38" height="25" rx="4" fill="#34a853" opacity="0.7"/>
+  <text x="469" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S1</text>
+  <rect x="494" y="90" width="38" height="25" rx="4" fill="#34a853" opacity="0.7"/>
+  <text x="513" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S2</text>
+  <rect x="538" y="90" width="38" height="25" rx="4" fill="#34a853" opacity="0.7"/>
+  <text x="557" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S3</text>
+  <rect x="582" y="90" width="38" height="25" rx="4" fill="#34a853" opacity="0.7"/>
+  <text x="601" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S4</text>
+  <rect x="626" y="90" width="38" height="25" rx="4" fill="#34a853" opacity="0.7"/>
+  <text x="645" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S5</text>
+  <rect x="670" y="90" width="38" height="25" rx="4" fill="#34a853" opacity="0.7"/>
+  <text x="689" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S6</text>
+  <rect x="714" y="90" width="38" height="25" rx="4" fill="#34a853" opacity="0.7"/>
+  <text x="733" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S7</text>
+  <rect x="758" y="90" width="38" height="25" rx="4" fill="#34a853" opacity="0.7"/>
+  <text x="777" y="107" text-anchor="middle" font-size="8" fill="#ffffff">S8</text>
+  <text x="625" y="130" text-anchor="middle" font-size="16" fill="#34a853">...</text>
+  <rect x="450" y="140" width="350" height="28" rx="6" fill="#ffffff" stroke="#34a853" stroke-width="1"/>
+  <text x="625" y="158" text-anchor="middle" font-size="10" fill="#137333">All 10K sessions read snapshot in parallel</text>
+  <rect x="450" y="178" width="350" height="28" rx="6" fill="#34a853" opacity="0.15"/>
+  <text x="625" y="196" text-anchor="middle" font-size="10" fill="#137333">Writer rebuilds new snapshot; readers see old until swap</text>
+</svg>
+<div class="diagram-caption">Figure 11: Under high subscriber counts, the Simple mode's lock-free reads eliminate the serialization bottleneck.</div>
+</div>
+<h3>Self-Exclusion: Waterline vs Position Cache</h3>
+<p>Both implementations must handle publisher-subscribers who should not receive their own tracks. They take fundamentally different approaches:</p>
+<div class="card card-red">
+  <h4>Complex: Waterline Key</h4>
+  <p style="margin-bottom:8px"><strong>How it works:</strong> For each pub-subscriber, compute the <code>RankKey</code> of the Nth non-self track (the "waterline"). A track is selected if it's non-self and its key >= the waterline. The waterline is <strong>key-based</strong>, not position-based.</p><p style="margin-bottom:8px"><strong>Pro:</strong> Invariant to self-track rank changes -- if only the publisher's own tracks move, the waterline doesn't shift.</p><p style="margin-bottom:0"><strong>Con:</strong> Requires full <code>rankedTracks_</code> scan to compute waterline (O(T) per pub-subscriber per reconciliation).</p>
+</div>
+<div class="card card-green">
+  <h4>Simple: Cached Self-Position</h4>
+  <p style="margin-bottom:8px"><strong>How it works:</strong> Cache the <strong>position</strong> of the publisher's furthest self-track in the snapshot as a uint8. At egress, use <code>mightBeInTopN(pos, N, lastSelfPos)</code> for O(1) fast rejection. Only scan if the track might be in the selection.</p><p style="margin-bottom:8px"><strong>Pro:</strong> O(1) rejection for most tracks; cache is a single byte per session, invalidated by snapshot version.</p><p style="margin-bottom:0"><strong>Con:</strong> When the fast rejection fails, falls back to O(N+X) linear scan counting non-self tracks.</p>
+</div>
+<div class="diagram">
+<svg viewBox="0 0 840 300" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Self-Exclusion Strategy Comparison (N=3, publisher has 2 tracks)</text>
+  <rect x="20" y="50" width="400" height="110" rx="10" fill="#fce8e6" stroke="#ea4335" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="220" y="72" text-anchor="middle" font-size="11" font-family="Google Sans" font-weight="500" fill="#c5221f">COMPLEX: Waterline Key</text>
+  <rect x="40" y="88" width="68" height="28" rx="5" fill="#34a853" opacity="0.8"/>
+  <text x="74" y="106" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">D:95</text>
+  <rect x="115" y="88" width="68" height="28" rx="5" fill="#ea4335" opacity="0.5"/>
+  <text x="149" y="106" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">A*:90</text>
+  <rect x="190" y="88" width="68" height="28" rx="5" fill="#34a853" opacity="0.8"/>
+  <text x="224" y="106" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">E:85</text>
+  <rect x="265" y="88" width="68" height="28" rx="5" fill="#ea4335" opacity="0.5"/>
+  <text x="299" y="106" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">B*:80</text>
+  <rect x="340" y="88" width="68" height="28" rx="5" fill="#34a853" opacity="0.8"/>
+  <text x="374" y="106" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">F:75</text>
+  <line x1="262" y1="82" x2="262" y2="122" stroke="#1a73e8" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="262" y="138" text-anchor="middle" font-size="9" font-weight="bold" fill="#1a73e8">waterline = E:85</text>
+  <text x="220" y="150" text-anchor="middle" font-size="10" fill="#c5221f">Select non-self with key &gt;= waterline: D, E, F</text>
+  <rect x="20" y="175" width="400" height="110" rx="10" fill="#e6f4ea" stroke="#34a853" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="220" y="197" text-anchor="middle" font-size="11" font-family="Google Sans" font-weight="500" fill="#137333">SIMPLE: Cached Position</text>
+  <rect x="40" y="213" width="68" height="28" rx="5" fill="#34a853" opacity="0.8"/>
+  <text x="74" y="231" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">D:95</text>
+  <text x="74" y="254" text-anchor="middle" font-size="8" fill="#9aa0a6">pos 0</text>
+  <rect x="115" y="213" width="68" height="28" rx="5" fill="#ea4335" opacity="0.5"/>
+  <text x="149" y="231" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">A*:90</text>
+  <text x="149" y="254" text-anchor="middle" font-size="8" fill="#9aa0a6">pos 1</text>
+  <rect x="190" y="213" width="68" height="28" rx="5" fill="#34a853" opacity="0.8"/>
+  <text x="224" y="231" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">E:85</text>
+  <text x="224" y="254" text-anchor="middle" font-size="8" fill="#9aa0a6">pos 2</text>
+  <rect x="265" y="213" width="68" height="28" rx="5" fill="#ea4335" opacity="0.5"/>
+  <text x="299" y="231" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">B*:80</text>
+  <text x="299" y="254" text-anchor="middle" font-size="8" fill="#9aa0a6">pos 3</text>
+  <rect x="340" y="213" width="68" height="28" rx="5" fill="#34a853" opacity="0.8"/>
+  <text x="374" y="231" text-anchor="middle" font-size="9" font-weight="bold" fill="#ffffff">F:75</text>
+  <text x="374" y="254" text-anchor="middle" font-size="8" fill="#9aa0a6">pos 4</text>
+  <text x="299" y="268" text-anchor="middle" font-size="9" font-weight="bold" fill="#1a73e8">lastSelfPos=3</text>
+  <text x="220" y="278" text-anchor="middle" font-size="10" fill="#137333">Fast reject if pos &gt;= N+lastSelfPos+1 = 7; scan otherwise</text>
+  <rect x="440" y="50" width="380" height="235" rx="10" fill="#ffffff" stroke="#dadce0" stroke-width="1"/>
+  <text x="630" y="75" text-anchor="middle" font-size="13" font-family="Google Sans" font-weight="500" fill="#202124">Trade-off Summary</text>
+  <text x="465" y="100" text-anchor="start" font-size="10" font-weight="bold" fill="#5f6368">Lookup cost:</text>
+  <text x="570" y="100" text-anchor="start" font-size="10" fill="#ea4335">O(T) scan for key</text>
+  <text x="710" y="100" text-anchor="start" font-size="10" fill="#34a853">O(1) position check</text>
+  <text x="465" y="128" text-anchor="start" font-size="10" font-weight="bold" fill="#5f6368">Recompute on:</text>
+  <text x="570" y="128" text-anchor="start" font-size="10" fill="#ea4335">non-self rank change</text>
+  <text x="710" y="128" text-anchor="start" font-size="10" fill="#34a853">any snapshot change</text>
+  <text x="465" y="156" text-anchor="start" font-size="10" font-weight="bold" fill="#5f6368">Storage:</text>
+  <text x="570" y="156" text-anchor="start" font-size="10" fill="#ea4335">RankKey (16 bytes)</text>
+  <text x="710" y="156" text-anchor="start" font-size="10" fill="#34a853">uint8 (1 byte)</text>
+  <text x="465" y="184" text-anchor="start" font-size="10" font-weight="bold" fill="#5f6368">Invariant:</text>
+  <text x="570" y="184" text-anchor="start" font-size="10" fill="#ea4335">key-based (stable)</text>
+  <text x="710" y="184" text-anchor="start" font-size="10" fill="#34a853">position-based (volatile)</text>
+  <text x="465" y="212" text-anchor="start" font-size="10" font-weight="bold" fill="#5f6368">Best case:</text>
+  <text x="570" y="212" text-anchor="start" font-size="10" fill="#ea4335">no recompute needed</text>
+  <text x="710" y="212" text-anchor="start" font-size="10" fill="#34a853">O(1) fast rejection</text>
+  <text x="465" y="240" text-anchor="start" font-size="10" font-weight="bold" fill="#5f6368">Worst case:</text>
+  <text x="570" y="240" text-anchor="start" font-size="10" fill="#ea4335">O(T) full scan</text>
+  <text x="710" y="240" text-anchor="start" font-size="10" fill="#34a853">O(N+X) linear scan</text>
+</svg>
+<div class="diagram-caption">Figure 12: Waterline uses key comparison (position-independent); cached position uses fast O(1) rejection at the cost of volatility.</div>
+</div>
+<h3>Deselected Queue: What Simple Gives Up</h3>
+<p>The Complex implementation maintains a <strong>deselected queue</strong> (<code>std::deque</code>) per TopNGroup. When a track falls out of top-N, it enters this FIFO queue rather than being fully evicted. If a selected track is later removed (PUBLISH_DONE), the queue provides O(1) promotion of the next candidate without scanning the entire ranked list.</p>
+<p>The Simple implementation has <strong>no deselected queue</strong>. When a track is removed, the system relies on the next snapshot rebuild to promote the replacement. This is acceptable because:</p>
+<ul>
+  <li>Snapshot rebuilds are fast (the entire snapshot is a small vector, typically < 20 entries).</li>
+  <li>Track removals (PUBLISH_DONE) are infrequent compared to value updates.</li>
+  <li>The coalesced flush strategy means the promotion happens at the next flush boundary, which is typically within milliseconds.</li>
+</ul>
+<div class="card card-yellow">
+  <h4>Known Behavioral Difference</h4>
+  <p style="margin-bottom:0">The <code>RemoveSelected_PromotesNext</code> comparison test fails for the Complex mode because the two implementations differ in <strong>when</strong> and <strong>how</strong> they promote a replacement after removal. The Simple mode promotes via snapshot rebuild; the Complex mode promotes via deselected queue or ranked list scan. The end state is equivalent, but the intermediate callback sequence differs.</p>
+</div>
+<h3>When to Choose Which</h3>
+<table>
+<tr><th>Scenario</th><th>Recommended</th><th>Why</th></tr>
+<tr><td>Large conferences (1000+ subscribers)</td><td><span class="badge badge-green">Simple</span></td><td>Lock-free reads eliminate egress bottleneck</td></tr>
+<tr><td>High update rate (50+ Hz per publisher)</td><td><span class="badge badge-green">Simple</span></td><td>Coalesced flush avoids per-update recomputation</td></tr>
+<tr><td>Many pub-subscribers (panelists)</td><td><span class="badge badge-green">Simple</span></td><td>O(1) fast rejection reduces self-exclusion cost</td></tr>
+<tr><td>Frequent track churn (PUBLISH_DONE)</td><td><span class="badge badge-blue">Complex</span></td><td>Deselected queue provides O(1) promotion</td></tr>
+<tr><td>Need deselected queue / pause-resume</td><td><span class="badge badge-blue">Complex</span></td><td>Only Complex tracks Deselected state</td></tr>
+<tr><td>Small conferences (< 50 subscribers)</td><td><span class="badge badge-grey">Either</span></td><td>Both perform well at small scale</td></tr>
+</table>
+<h3>Summary: What Simple Optimizes For</h3>
+<p>The Simple design makes a deliberate bet: in large-scale conferencing, the <strong>number of egress evaluations</strong> (subscribers x tracks) vastly dominates the <strong>number of ingest updates</strong> (publishers x update rate). By making the read path lock-free and the write path coalesced, it optimizes for the common case at the cost of some features (deselected queue, waterline stability) that matter less at scale.</p>
+<div class="diagram">
+<svg viewBox="0 0 840 200" xmlns="http://www.w3.org/2000/svg">
+  <text x="400" y="28" text-anchor="middle" font-family="Google Sans" font-size="16" font-weight="500" fill="#202124">Optimization Priority Spectrum</text>
+  <rect x="80" y="80" width="680" height="40" rx="20" fill="#ffffff" stroke="#dadce0" stroke-width="1.5"/>
+  <rect x="80" y="81" width="20" height="38" rx="20" fill="#ea4335" opacity="0.4"/>
+  <rect x="100" y="81" width="20" height="38" rx="0" fill="#e44736" opacity="0.4"/>
+  <rect x="120" y="81" width="20" height="38" rx="0" fill="#df4b38" opacity="0.4"/>
+  <rect x="140" y="81" width="20" height="38" rx="0" fill="#d94f39" opacity="0.4"/>
+  <rect x="160" y="81" width="20" height="38" rx="0" fill="#d4533b" opacity="0.4"/>
+  <rect x="180" y="81" width="20" height="38" rx="0" fill="#ce573c" opacity="0.4"/>
+  <rect x="200" y="81" width="20" height="38" rx="0" fill="#c95b3e" opacity="0.4"/>
+  <rect x="220" y="81" width="20" height="38" rx="0" fill="#c35f3f" opacity="0.4"/>
+  <rect x="240" y="81" width="20" height="38" rx="0" fill="#be6341" opacity="0.4"/>
+  <rect x="260" y="81" width="20" height="38" rx="0" fill="#b86742" opacity="0.4"/>
+  <rect x="280" y="81" width="20" height="38" rx="0" fill="#b36b44" opacity="0.4"/>
+  <rect x="300" y="81" width="20" height="38" rx="0" fill="#ad6f45" opacity="0.4"/>
+  <rect x="320" y="81" width="20" height="38" rx="0" fill="#a87347" opacity="0.4"/>
+  <rect x="340" y="81" width="20" height="38" rx="0" fill="#a27748" opacity="0.4"/>
+  <rect x="360" y="81" width="20" height="38" rx="0" fill="#9d7b4a" opacity="0.4"/>
+  <rect x="380" y="81" width="20" height="38" rx="0" fill="#977f4b" opacity="0.4"/>
+  <rect x="400" y="81" width="20" height="38" rx="0" fill="#92834d" opacity="0.4"/>
+  <rect x="420" y="81" width="20" height="38" rx="0" fill="#8c874e" opacity="0.4"/>
+  <rect x="440" y="81" width="20" height="38" rx="0" fill="#878b50" opacity="0.4"/>
+  <rect x="460" y="81" width="20" height="38" rx="0" fill="#818f51" opacity="0.4"/>
+  <rect x="480" y="81" width="20" height="38" rx="0" fill="#7c9353" opacity="0.4"/>
+  <rect x="500" y="81" width="20" height="38" rx="0" fill="#769754" opacity="0.4"/>
+  <rect x="520" y="81" width="20" height="38" rx="0" fill="#719b56" opacity="0.4"/>
+  <rect x="540" y="81" width="20" height="38" rx="0" fill="#6b9f57" opacity="0.4"/>
+  <rect x="560" y="81" width="20" height="38" rx="0" fill="#66a359" opacity="0.4"/>
+  <rect x="580" y="81" width="20" height="38" rx="0" fill="#60a75a" opacity="0.4"/>
+  <rect x="600" y="81" width="20" height="38" rx="0" fill="#5bab5c" opacity="0.4"/>
+  <rect x="620" y="81" width="20" height="38" rx="0" fill="#55af5d" opacity="0.4"/>
+  <rect x="640" y="81" width="20" height="38" rx="0" fill="#50b35f" opacity="0.4"/>
+  <rect x="660" y="81" width="20" height="38" rx="0" fill="#4ab760" opacity="0.4"/>
+  <rect x="680" y="81" width="20" height="38" rx="0" fill="#45bb62" opacity="0.4"/>
+  <rect x="700" y="81" width="20" height="38" rx="0" fill="#3fbf63" opacity="0.4"/>
+  <rect x="720" y="81" width="20" height="38" rx="0" fill="#3ac365" opacity="0.4"/>
+  <rect x="740" y="81" width="20" height="38" rx="20" fill="#34c766" opacity="0.4"/>
+  <text x="160" y="105" text-anchor="middle" font-size="12" font-weight="bold" fill="#ea4335">Write-optimized</text>
+  <text x="680" y="105" text-anchor="middle" font-size="12" font-weight="bold" fill="#34a853">Read-optimized</text>
+  <circle cx="300" cy="100" r="10" fill="#ea4335"/>
+  <text x="300" y="70" text-anchor="middle" font-size="12" font-weight="bold" fill="#ea4335">Complex</text>
+  <text x="300" y="55" text-anchor="middle" font-size="9" fill="#9aa0a6">eager thresholds</text>
+  <circle cx="600" cy="100" r="10" fill="#34a853"/>
+  <text x="600" y="70" text-anchor="middle" font-size="12" font-weight="bold" fill="#34a853">Simple</text>
+  <text x="600" y="55" text-anchor="middle" font-size="9" fill="#9aa0a6">lock-free snapshots</text>
+  <text x="420" y="148" text-anchor="middle" font-size="11" fill="#5f6368">Ingest writes: O(tens/sec)</text>
+  <text x="420" y="168" text-anchor="middle" font-size="11" fill="#5f6368">Egress reads: O(tens of thousands/sec)</text>
+  <text x="420" y="188" text-anchor="middle" font-size="11" font-weight="bold" fill="#34a853">Simple optimizes for the dominant workload</text>
+</svg>
+<div class="diagram-caption">Figure 13: The Simple design sits at the read-optimized end of the spectrum, matching the workload profile of large conferencing relays.</div>
+</div>
+<hr>
+<div style="margin-top:48px; padding:24px; border-top: 1px solid var(--google-grey-200); color: var(--google-grey-500); font-size:13px;">
+  <p>Simple Top-N Filter Design Document -- moqx <code>track_filter_v2</code> branch. Built with <code>google_html.py</code>.</p>
+</div>
+</div>
+<script>
+const sections = document.querySelectorAll('h2[id]');
+const navLinks = document.querySelectorAll('.sidenav a');
+window.addEventListener('scroll', () => {
+  let current = '';
+  sections.forEach(s => { if (pageYOffset >= s.offsetTop - 100) current = s.getAttribute('id'); });
+  navLinks.forEach(l => {
+    l.classList.remove('active');
+    if (l.getAttribute('href') === '#' + current) l.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>

@@ -682,7 +682,7 @@ void SimpleTopNRanking::onSnapshotChanged(
       }
     }
 
-    size_t effectiveN = std::min(n, newSnapshot->size());
+    size_t effectiveN = std::min(static_cast<size_t>(n), newSnapshot->size());
 
     // In-place delta: find evictions (in old set but not in new top-N)
     std::vector<moxygen::FullTrackName> evictions;
